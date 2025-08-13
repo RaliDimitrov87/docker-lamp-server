@@ -1,0 +1,64 @@
+services:
+  app:
+    build:
+      context: ./docker/php
+      args:
+        PUID: ${PUID:-1000}
+        PGID: ${PGID:-1000}
+    image: symfony-lamp-php:8.3
+    container_name: symfony-app
+    volumes:
+      - ./src:/var/www/html:delegated
+      - ./docker/php/vhost.conf:/etc/apache2/sites-available/000-default.conf:ro
+    ports:
+      - "8080:80"
+    environment:
+      - APACHE_RUN_USER=www-data
+      - APACHE_RUN_GROUP=www-data
+    depends_on:
+      - db
+      - redis
+      - memcached
+    tty: true
+
+  db:
+    image: mysql:8.0
+    container_name: mysql_container
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: symfony
+      MYSQL_USER: symfony
+      MYSQL_PASSWORD: 870918
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    container_name: symfony-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  memcached:
+    image: memcached:1.6-alpine
+    container_name: symfony-memcached
+    restart: unless-stopped
+    command: ["memcached", "-m", "64"]
+
+  # phpMyAdmin service
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin-container
+    restart: always
+    environment:
+      PMA_HOST: db  # Reference to the MySQL container
+      MYSQL_ROOT_PASSWORD: rootpass  # Same as the root password in your MySQL service
+    ports:
+      - "8081:80"  # Access phpMyAdmin at localhost:8081
+    depends_on:
+      - db
+
+volumes:
+  db_data:
